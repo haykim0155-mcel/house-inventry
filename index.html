@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>おうち在庫＆買い物リスト</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts (Noto Sans JP & Inter) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans JP"', '"Inter"', 'sans-serif'],
+          },
+        }
+      }
+    }
+  </script>
+  <style>
+    /* カスタムスクロールバー（横スクロールタブ用） */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    /* チェックボックスのスムーズなアニメーション */
+    .check-pop {
+      transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .check-pop:active {
+      transform: scale(0.88);
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen pb-28">
+
+  <!-- ヘッダー＆サマリーバー（画面上部固定） -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-sm">
+    <div class="max-w-3xl mx-auto px-4 pt-3 pb-2">
+      <div class="flex items-center justify-between gap-2 mb-2.5">
+        <div class="flex items-center gap-2">
+          <div class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-sm">
+            <!-- 買い物かごアイコン -->
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">おうち在庫＆買い物リスト</h1>
+            <p class="text-[11px] text-slate-500">自動保存対応・タップで即更新</p>
+          </div>
+        </div>
+
+        <!-- 購入予定バッジ＆設定リセットボタン -->
+        <div class="flex items-center gap-2">
+          <button onclick="switchViewMode('shopping')" class="flex items-center gap-1.5 bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 px-3 py-1.5 rounded-full text-xs sm:text-sm font-bold transition shadow-xs">
+            <span>購入予定</span>
+            <span id="planned-count-badge" class="bg-amber-500 text-white text-xs font-extrabold px-2 py-0.5 rounded-full min-w-[1.5rem] text-center">0</span>
+            <span class="text-xs font-normal">点</span>
+          </button>
+          <button onclick="openResetModal()" title="初期リストに戻す" class="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-xl transition">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- モード切替タブ（すべて一覧 vs 本日の買い物リスト） -->
+      <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl mb-2">
+        <button id="tab-all" onclick="switchViewMode('all')" class="py-2 px-3 rounded-lg text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 bg-white text-emerald-700 shadow-xs">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 10h16M4 14h16M4 18h16" />
+          </svg>
+          <span>すべて一覧（在庫管理）</span>
+        </button>
+        <button id="tab-shopping" onclick="switchViewMode('shopping')" class="py-2 px-3 rounded-lg text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 text-slate-600 hover:text-slate-900">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+          </svg>
+          <span>本日の買い物予定</span>
+        </button>
+      </div>
+
+      <!-- 検索バー ＆ 保管状況フィルター -->
+      <div class="flex flex-col sm:flex-row gap-2">
+        <div class="relative flex-1">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
+          <input type="text" id="search-input" oninput="handleSearch(this.value)" placeholder="品目を検索（例：パスタ、洗剤...）" class="w-full pl-9 pr-8 py-1.5 bg-slate-100 border border-transparent focus:bg-white focus:border-emerald-500 rounded-xl text-sm outline-none transition">
+          <button id="clear-search-btn" onclick="clearSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 20 20" fill="currentColor">
+              <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd" />
+            </svg>
+          </button>
+        </div>
+
+        <!-- 保管状況フィルター -->
+        <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl shrink-0 self-start sm:self-auto">
+          <span class="text-[11px] font-bold text-slate-500 px-1.5">保管:</span>
+          <button onclick="setStatusFilter('all')" id="status-filter-all" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-white text-slate-800 shadow-xs transition">すべて</button>
+          <button onclick="setStatusFilter('○')" id="status-filter-○" class="px-2.5 py-1 rounded-lg text-xs font-bold text-emerald-700 hover:bg-white/60 transition">○</button>
+          <button onclick="setStatusFilter('△')" id="status-filter-△" class="px-2.5 py-1 rounded-lg text-xs font-bold text-amber-700 hover:bg-white/60 transition">△</button>
+          <button onclick="setStatusFilter('×')" id="status-filter-×" class="px-2.5 py-1 rounded-lg text-xs font-bold text-rose-700 hover:bg-white/60 transition">×</button>
+        </div>
+      </div>
+
+      <!-- ジャンルフィルター（横スクロール対応） -->
+      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-2 pb-0.5" id="category-tabs">
+        <!-- JSで動的生成 -->
+      </div>
+    </div>
+  </header>
+
+  <!-- メインコンテンツ -->
+  <main class="max-w-3xl mx-auto px-3 sm:px-4 pt-4 space-y-4">
+
+    <!-- クイック操作バー＆自由入力フォーム -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-xs space-y-3">
+      <!-- クイックアクションボタン群 -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+        <button onclick="autoCheckOutOfStock()" class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 font-bold text-xs px-3 py-2 rounded-xl transition active:scale-98">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-rose-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
+          <span>×を一括で購入予定にする</span>
+        </button>
+
+        <button onclick="toggleAddForm()" id="toggle-add-btn" class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-3.5 py-2 rounded-xl shadow-xs transition active:scale-98">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+          </svg>
+          <span>品目を追加（その他・自由入力）</span>
+        </button>
+      </div>
+
+      <!-- 自由入力フォーム（デフォルト表示で「その他」等すぐ追加可能） -->
+      <form id="add-item-form" onsubmit="handleAddItem(event)" class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+        <div class="sm:col-span-3">
+          <label class="block text-[11px] font-bold text-slate-500 mb-1">ジャンル</label>
+          <select id="new-category" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-sm font-medium focus:bg-white focus:border-emerald-500 outline-none">
+            <option value="その他" selected>その他（自由入力）</option>
+            <option value="食料">食料</option>
+            <option value="飲料">飲料</option>
+            <option value="調味料">調味料</option>
+            <option value="日用品">日用品</option>
+          </select>
+        </div>
+
+        <div class="sm:col-span-4">
+          <label class="block text-[11px] font-bold text-slate-500 mb-1">品目名（自由入力）</label>
+          <input type="text" id="new-name" required placeholder="例：ティッシュ、電池、お菓子..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:bg-white focus:border-emerald-500 outline-none">
+        </div>
+
+        <div class="grid grid-cols-3 sm:col-span-5 gap-2">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-500 mb-1">保管状況</label>
+            <select id="new-status" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-2 py-2 text-sm font-bold text-center focus:bg-white focus:border-emerald-500 outline-none">
+              <option value="×" selected>×</option>
+              <option value="△">△</option>
+              <option value="○">○</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-500 mb-1">個数</label>
+            <select id="new-quantity" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-2 py-2 text-sm font-medium text-center focus:bg-white focus:border-emerald-500 outline-none">
+              <!-- JSで1〜10↑を生成 -->
+            </select>
+          </div>
+          <div class="flex items-end">
+            <button type="submit" class="w-full bg-slate-800 hover:bg-slate-900 text-white font-bold text-sm py-2 px-3 rounded-xl transition shadow-xs">
+              追加
+            </button>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <!-- アイテム一覧コンテナ（スマホ・PCともに見やすい2列グリッド） -->
+    <div id="items-container" class="grid grid-cols-2 gap-2 sm:gap-2.5">
+      <!-- JSで動的描画 -->
+    </div>
+
+    <!-- 空状態メッセージ -->
+    <div id="empty-state" class="hidden bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-2">
+      <div class="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+        </svg>
+      </div>
+      <p id="empty-state-title" class="text-sm font-bold text-slate-700">該当する品目がありません</p>
+      <p id="empty-state-desc" class="text-xs text-slate-500">検索条件を変更するか、上のフォームから新しい品目を追加してください。</p>
+    </div>
+
+  </main>
+
+  <!-- 画面下部フローティングバー（購入予定が1件以上あるときに買い物完了ボタンを表示） -->
+  <div id="floating-checkout-bar" class="fixed bottom-4 left-0 right-0 z-30 px-4 pointer-events-none transition-all duration-300 translate-y-24 opacity-0">
+    <div class="max-w-3xl mx-auto bg-slate-900/95 backdrop-blur-md text-white rounded-2xl p-3 shadow-xl border border-slate-700 flex items-center justify-between gap-3 pointer-events-auto">
+      <div class="flex items-center gap-2.5 pl-1">
+        <span class="flex h-3 w-3 relative">
+          <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+          <span class="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
+        </span>
+        <div>
+          <p class="text-xs text-slate-300">本日の買い物予定</p>
+          <p class="text-sm font-bold"><span id="floating-count" class="text-emerald-400 text-base">0</span> 品目がチェック済み</p>
+        </div>
+      </div>
+
+      <button onclick="completeShopping()" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow-md transition flex items-center gap-1.5 active:scale-95">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+        </svg>
+        <span>買い物完了（在庫○に更新）</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- トースト通知 -->
+  <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 bg-slate-800 text-white text-xs sm:text-sm font-bold px-4 py-2.5 rounded-full shadow-lg opacity-0 pointer-events-none transition-opacity duration-200">
+    更新しました
+  </div>
+
+  <!-- 初期化確認モーダル（alert/confirmの代替） -->
+  <div id="reset-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl space-y-4">
+      <div class="flex items-center gap-3 text-rose-600">
+        <div class="w-10 h-10 rounded-full bg-rose-100 flex items-center justify-center shrink-0">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
+        </div>
+        <h3 class="text-base font-bold text-slate-900">リストを初期状態に戻しますか？</h3>
+      </div>
+      <p class="text-xs text-slate-600 leading-relaxed">
+        追加した「その他」などの自由入力項目や、変更した保管状況・購入予定チェックがすべて初期設定に戻ります。
+      </p>
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button onclick="closeResetModal()" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition">
+          キャンセル
+        </button>
+        <button onclick="confirmResetData()" class="px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white transition">
+          初期状態に戻す
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. 初期データ定義（指定された全ジャンル・全品目）
+    // ==========================================
+    const STORAGE_KEY = 'shopping_inventory_app_v2';
+    const LEGACY_STORAGE_KEY = 'shopping_inventory_app_v1';
+
+    const CATEGORIES = ['すべて', '食料', '飲料', '調味料', '日用品', 'その他'];
+
+    // ジャンル別のバッジ配色
+    const CATEGORY_STYLES = {
+      '食料': 'bg-orange-100 text-orange-800 border-orange-200',
+      '飲料': 'bg-sky-100 text-sky-800 border-sky-200',
+      '調味料': 'bg-amber-100 text-amber-800 border-amber-200',
+      '日用品': 'bg-indigo-100 text-indigo-800 border-indigo-200',
+      'その他': 'bg-purple-100 text-purple-800 border-purple-200',
+    };
+
+    // 個数選択肢（1〜10↑）
+    const QUANTITY_OPTIONS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10↑'];
+
+    // 初期登録リスト
+    const INITIAL_ITEMS_RAW = [
+      // 食料
+      { category: '食料', name: 'パスタ' },
+      { category: '食料', name: 'パスタ　ミート' },
+      { category: '食料', name: 'パスタ　カルボ' },
+      { category: '食料', name: '麺' },
+      { category: '食料', name: 'そば' },
+      { category: '食料', name: 'うどん' },
+      { category: '食料', name: 'ソーメン' },
+      { category: '食料', name: 'カップ麺　やきそば' },
+      { category: '食料', name: 'カップ麺　ラーメン' },
+      { category: '食料', name: '豆腐' },
+      { category: '食料', name: 'ねぎ' },
+      { category: '食料', name: '豚肉' },
+      { category: '食料', name: '米' },
+      { category: '食料', name: '卵' },
+      { category: '食料', name: 'カレー' },
+      { category: '食料', name: '丼用' },
+
+      // 飲料
+      { category: '飲料', name: 'コーヒー' },
+      { category: '飲料', name: 'スポーツドリンク' },
+      { category: '飲料', name: 'ビール' },
+      { category: '飲料', name: 'ヤクルト' },
+      { category: '飲料', name: 'コーラ' },
+
+      // 調味料
+      { category: '調味料', name: 'しょうゆ' },
+      { category: '調味料', name: '刺身醤油' },
+      { category: '調味料', name: 'ポン酢' },
+      { category: '調味料', name: 'みそ' },
+      { category: '調味料', name: 'ドレッシング' },
+      { category: '調味料', name: '麺つゆ' },
+      { category: '調味料', name: 'しょうが' },
+      { category: '調味料', name: '柚子胡椒' },
+      { category: '調味料', name: 'のり' },
+      { category: '調味料', name: '七味' },
+      { category: '調味料', name: 'こしょう' },
+      { category: '調味料', name: 'わかめ' },
+      { category: '調味料', name: 'ごま' },
+      { category: '調味料', name: '山椒' },
+      { category: '調味料', name: '花椒' },
+      { category: '調味料', name: 'コチュジャン' },
+
+      // 日用品
+      { category: '日用品', name: '洗剤' },
+      { category: '日用品', name: '芳香剤' },
+      { category: '日用品', name: 'シャンプー' },
+      { category: '日用品', name: 'リンス' },
+      { category: '日用品', name: 'ボディーシャンプー' },
+      { category: '日用品', name: 'シェーバー' },
+      { category: '日用品', name: '替え刃' },
+      { category: '日用品', name: '洗顔料' },
+      { category: '日用品', name: '風呂洗剤' },
+      { category: '日用品', name: '入浴剤' },
+      { category: '日用品', name: '食器洗剤' },
+      { category: '日用品', name: 'ハンドソープ' },
+      { category: '日用品', name: '歯磨き粉' },
+      { category: '日用品', name: '歯ブラシ' },
+      { category: '日用品', name: '風呂ネット' },
+      { category: '日用品', name: '洗面ネット' },
+      { category: '日用品', name: '台所ネット' },
+      { category: '日用品', name: 'トイレクイックル' },
+      { category: '日用品', name: 'トイレ洗剤' },
+      { category: '日用品', name: 'トイレットペーパー' },
+      { category: '日用品', name: 'ボックスティッシュ' },
+      { category: '日用品', name: 'ゴミ袋可燃' },
+      { category: '日用品', name: 'ゴミ袋不燃' },
+      { category: '日用品', name: 'ゴミ袋45l' },
+      { category: '日用品', name: 'ゴミ袋小（65×35×15）' },
+    ];
+
+    // ==========================================
+    // 2. アプリケーション状態管理
+    // ==========================================
+    let items = [];
+    let currentViewMode = 'all'; // 'all' | 'shopping'
+    let currentCategory = 'すべて';
+    let currentStatusFilter = 'all'; // 'all' | '○' | '△' | '×'
+    let searchQuery = '';
+
+    // 初期データ生成関数
+    function createDefaultItems() {
+      return INITIAL_ITEMS_RAW.map((item, idx) => ({
+        id: 'item_' + (idx + 1),
+        category: item.category,
+        name: item.name,
+        status: '○',      // 保管状況: '○', '△', '×'
+        quantity: '1',    // 個数: '1' 〜 '10↑'
+        planned: false,   // 購入予定: true / false
+        isCustom: false
+      }));
+    }
+
+    // 不足している初期品目を自動マージ＆旧データ移行
+    function mergeDefaultItems(existingItems) {
+      // 旧数量表記('10', '10以上')を'10↑'へ正規化
+      const normalized = existingItems.map(item => ({
+        ...item,
+        quantity: (item.quantity === '10' || item.quantity === '10以上') ? '10↑' : item.quantity
+      }));
+
+      // 既存の「ジャンル+品目名」セットを作成
+      const existingKeys = new Set(normalized.map(i => `${i.category}::${i.name}`));
+
+      // 初期リストのうち未登録の品目を追加
+      let addedCount = 0;
+      INITIAL_ITEMS_RAW.forEach((raw, idx) => {
+        const key = `${raw.category}::${raw.name}`;
+        if (!existingKeys.has(key)) {
+          normalized.push({
+            id: `item_merged_${Date.now()}_${idx}`,
+            category: raw.category,
+            name: raw.name,
+            status: '○',
+            quantity: '1',
+            planned: false,
+            isCustom: false
+          });
+          addedCount++;
+        }
+      });
+
+      // INITIAL_ITEMS_RAWの定義順（ジャンル内の並び順）に沿って整理しつつカスタム項目を保持
+      const orderMap = new Map(INITIAL_ITEMS_RAW.map((raw, idx) => [`${raw.category}::${raw.name}`, idx]));
+      normalized.sort((a, b) => {
+        const orderA = orderMap.has(`${a.category}::${a.name}`) ? orderMap.get(`${a.category}::${a.name}`) : (a.isCustom ? -1 : 9999);
+        const orderB = orderMap.has(`${b.category}::${b.name}`) ? orderMap.get(`${b.category}::${b.name}`) : (b.isCustom ? -1 : 9999);
+        return orderA - orderB;
+      });
+
+      return { items: normalized, addedCount };
+    }
+
+    // ローカルストレージから読み込み
+    function loadItems() {
+      try {
+        const savedV2 = localStorage.getItem(STORAGE_KEY);
+        if (savedV2) {
+          const parsed = JSON.parse(savedV2);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            const merged = mergeDefaultItems(parsed);
+            items = merged.items;
+            if (merged.addedCount > 0) saveItems();
+            return;
+          }
+        }
+
+        // v1データがあれば引き継いで新アイテムを自動追加
+        const savedV1 = localStorage.getItem(LEGACY_STORAGE_KEY);
+        if (savedV1) {
+          const parsedV1 = JSON.parse(savedV1);
+          if (Array.isArray(parsedV1) && parsedV1.length > 0) {
+            const merged = mergeDefaultItems(parsedV1);
+            items = merged.items;
+            saveItems();
+            return;
+          }
+        }
+      } catch (e) {
+        console.error('保存データの読み込みに失敗しました:', e);
+      }
+      items = createDefaultItems();
+      saveItems();
+    }
+
+    // ローカルストレージへ保存
+    function saveItems() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+      } catch (e) {
+        console.error('データの保存に失敗しました:', e);
+      }
+    }
+
+    // ==========================================
+    // 3. UI初期化＆レンダリング
+    // ==========================================
+    function init() {
+      // 新規追加フォームの個数セレクトボックス生成
+      const newQtySelect = document.getElementById('new-quantity');
+      newQtySelect.innerHTML = QUANTITY_OPTIONS.map(q =>
+        `<option value="${q}">${q}</option>`
+      ).join('');
+
+      loadItems();
+      renderCategoryTabs();
+      render();
+    }
+
+    // ジャンルタブの描画
+    function renderCategoryTabs() {
+      const container = document.getElementById('category-tabs');
+      container.innerHTML = CATEGORIES.map(cat => {
+        const isActive = currentCategory === cat;
+        // 該当ジャンルの件数計算
+        const count = cat === 'すべて'
+          ? items.length
+          : items.filter(i => i.category === cat).length;
+
+        const baseClass = "px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition flex items-center gap-1 border";
+        const activeClass = "bg-emerald-600 text-white border-emerald-600 shadow-xs";
+        const inactiveClass = "bg-white text-slate-600 border-slate-200 hover:bg-slate-100";
+
+        return `
+          <button onclick="setCategory('${cat}')" class="${baseClass} ${isActive ? activeClass : inactiveClass}">
+            <span>${cat}</span>
+            <span class="text-[10px] px-1.5 py-0.2 rounded-full ${isActive ? 'bg-emerald-700 text-emerald-100' : 'bg-slate-100 text-slate-500'}">${count}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    // メインリスト＆サマリー描画
+    function render() {
+      renderCategoryTabs();
+
+      // 購入予定数の更新
+      const plannedItems = items.filter(i => i.planned);
+      const plannedCount = plannedItems.length;
+      document.getElementById('planned-count-badge').textContent = plannedCount;
+      document.getElementById('floating-count').textContent = plannedCount;
+
+      // 下部フローティングバーの表示制御
+      const floatingBar = document.getElementById('floating-checkout-bar');
+      if (plannedCount > 0) {
+        floatingBar.classList.remove('translate-y-24', 'opacity-0');
+      } else {
+        floatingBar.classList.add('translate-y-24', 'opacity-0');
+      }
+
+      // フィルタリング処理
+      const filtered = items.filter(item => {
+        // 1. モード（本日の買い物予定：購入予定にチェックが入っているもののみ表示）
+        if (currentViewMode === 'shopping' && !item.planned) return false;
+        // 2. ジャンル
+        if (currentCategory !== 'すべて' && item.category !== currentCategory) return false;
+        // 3. 保管状況
+        if (currentStatusFilter !== 'all' && item.status !== currentStatusFilter) return false;
+        // 4. キーワード検索
+        if (searchQuery.trim() !== '') {
+          const q = searchQuery.trim().toLowerCase();
+          const matchName = item.name.toLowerCase().includes(q);
+          const matchCat = item.category.toLowerCase().includes(q);
+          if (!matchName && !matchCat) return false;
+        }
+        return true;
+      });
+
+      const container = document.getElementById('items-container');
+      const emptyState = document.getElementById('empty-state');
+
+      if (filtered.length === 0) {
+        container.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        if (currentViewMode === 'shopping') {
+          document.getElementById('empty-state-title').textContent = '本日の購入予定はまだありません';
+          document.getElementById('empty-state-desc').textContent = '「すべて一覧」から買うものにチェックを入れるか、「×を一括で購入予定にする」ボタンを押してください。';
+        } else {
+          document.getElementById('empty-state-title').textContent = '該当する品目がありません';
+          document.getElementById('empty-state-desc').textContent = 'フィルター条件を変更するか、上のフォームから新しい品目を追加してください。';
+        }
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+
+      // アイテムカードのHTML生成（2列レイアウト向けコンパクト設計）
+      container.innerHTML = filtered.map(item => {
+        const catStyle = CATEGORY_STYLES[item.category] || CATEGORY_STYLES['その他'];
+        const cardBorder = item.planned
+          ? 'border-amber-400 bg-amber-50/40 shadow-xs'
+          : 'border-slate-200 bg-white';
+
+        // 保管状況プルダウンの色分けスタイル
+        let statusSelectStyle = 'bg-emerald-50 text-emerald-700 border-emerald-300';
+        if (item.status === '△') {
+          statusSelectStyle = 'bg-amber-50 text-amber-700 border-amber-300';
+        } else if (item.status === '×') {
+          statusSelectStyle = 'bg-rose-50 text-rose-700 border-rose-300';
+        }
+
+        // 個数セレクトのoption生成（1〜10↑）
+        const qtyOptionsHtml = QUANTITY_OPTIONS.map(q =>
+          `<option value="${q}" ${item.quantity === q ? 'selected' : ''}>${q}</option>`
+        ).join('');
+
+        return `
+          <div class="rounded-2xl border ${cardBorder} p-2.5 sm:p-3 flex flex-col justify-between gap-2 transition-all duration-150">
+            <!-- 上段：購入予定チェックボックス ＋ ジャンルバッジ ＋ 削除 -->
+            <div class="flex items-start justify-between gap-1.5">
+              <div class="flex items-start gap-2 min-w-0 flex-1">
+                <!-- 購入予定チェックボックス -->
+                <button onclick="togglePlanned('${item.id}')" aria-label="購入予定を切り替え" class="check-pop mt-0.5 w-7 h-7 rounded-lg border-2 flex items-center justify-center shrink-0 transition ${item.planned ? 'bg-amber-500 border-amber-500 text-white shadow-xs' : 'bg-white border-slate-300 text-transparent hover:border-amber-400'}">
+                  <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 20 20" fill="currentColor">
+                    <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
+                  </svg>
+                </button>
+
+                <!-- ジャンル＆品目名 -->
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-1 flex-wrap">
+                    <span class="text-[10px] font-bold px-1.5 py-0.2 rounded border leading-tight ${catStyle}">
+                      ${escapeHtml(item.category)}
+                    </span>
+                    ${item.planned ? '<span class="text-[9px] font-bold text-amber-800 bg-amber-200/80 px-1.5 py-0.2 rounded leading-tight">予定</span>' : ''}
+                  </div>
+                  <p class="text-xs sm:text-sm font-bold text-slate-900 leading-snug break-words mt-1 ${item.planned && currentViewMode === 'shopping' ? 'text-amber-950' : ''}">
+                    ${escapeHtml(item.name)}
+                  </p>
+                </div>
+              </div>
+
+              <!-- 削除ボタン -->
+              <button onclick="deleteItem('${item.id}')" title="削除" class="p-1 text-slate-300 hover:text-rose-500 rounded-lg transition shrink-0">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
+              </button>
+            </div>
+
+            <!-- 下段：保管状況プルダウン（○△×） ＆ コンパクトな個数プルダウン（1〜10↑） -->
+            <div class="flex items-center justify-between gap-1.5 pt-1.5 border-t border-slate-100">
+              <!-- 保管状況プルダウン -->
+              <div class="flex items-center gap-1">
+                <span class="text-[10px] font-bold text-slate-400">保管</span>
+                <div class="relative">
+                  <select onchange="updateStatus('${item.id}', this.value)" aria-label="保管状況" class="appearance-none border font-extrabold text-xs rounded-lg pl-2 pr-5 py-1 outline-none transition cursor-pointer ${statusSelectStyle}">
+                    <option value="○" ${item.status === '○' ? 'selected' : ''}>○</option>
+                    <option value="△" ${item.status === '△' ? 'selected' : ''}>△</option>
+                    <option value="×" ${item.status === '×' ? 'selected' : ''}>×</option>
+                  </select>
+                  <svg xmlns="http://www.w3.org/2000/svg" class="w-3 h-3 opacity-70 absolute right-1.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                  </svg>
+                </div>
+              </div>
+
+              <!-- 個数プルダウン（枠を小さくコンパクトに） -->
+              <div class="flex items-center gap-1">
+                <span class="text-[10px] font-bold text-slate-400">個数</span>
+                <div class="relative w-14">
+                  <select onchange="updateQuantity('${item.id}', this.value)" aria-label="個数" class="w-full appearance-none bg-slate-100 hover:bg-slate-200/70 border border-slate-200 text-slate-800 font-bold text-xs rounded-lg pl-1.5 pr-4 py-1 text-center outline-none focus:border-emerald-500 transition cursor-pointer">
+                    ${qtyOptionsHtml}
+                  </select>
+                  <svg xmlns="http://www.w3.org/2000/svg" class="w-3 h-3 text-slate-500 absolute right-1 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                  </svg>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ==========================================
+    // 4. ユーザー操作ハンドラー
+    // ==========================================
+
+    // 表示モード切替（すべて一覧 vs 本日の買い物予定）
+    function switchViewMode(mode) {
+      currentViewMode = mode;
+      const tabAll = document.getElementById('tab-all');
+      const tabShopping = document.getElementById('tab-shopping');
+
+      if (mode === 'all') {
+        tabAll.className = "py-2 px-3 rounded-lg text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 bg-white text-emerald-700 shadow-xs";
+        tabShopping.className = "py-2 px-3 rounded-lg text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 text-slate-600 hover:text-slate-900";
+      } else {
+        tabShopping.className = "py-2 px-3 rounded-lg text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 bg-white text-amber-700 shadow-xs";
+        tabAll.className = "py-2 px-3 rounded-lg text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 text-slate-600 hover:text-slate-900";
+      }
+      render();
+    }
+
+    // ジャンルフィルター切替
+    function setCategory(cat) {
+      currentCategory = cat;
+      // 新規追加フォームのジャンルも合わせておくと便利（「すべて」以外の場合）
+      if (cat !== 'すべて') {
+        document.getElementById('new-category').value = cat;
+      }
+      render();
+    }
+
+    // 保管状況フィルター切替
+    function setStatusFilter(status) {
+      currentStatusFilter = status;
+      ['all', '○', '△', '×'].forEach(st => {
+        const btn = document.getElementById('status-filter-' + st);
+        if (st === status) {
+          btn.classList.add('bg-white', 'shadow-xs');
+          if (st === 'all') btn.classList.add('text-slate-800');
+        } else {
+          btn.classList.remove('bg-white', 'shadow-xs');
+        }
+      });
+      render();
+    }
+
+    // 検索キーワード処理
+    function handleSearch(val) {
+      searchQuery = val;
+      const clearBtn = document.getElementById('clear-search-btn');
+      if (val.length > 0) {
+        clearBtn.classList.remove('hidden');
+      } else {
+        clearBtn.classList.add('hidden');
+      }
+      render();
+    }
+
+    function clearSearch() {
+      document.getElementById('search-input').value = '';
+      handleSearch('');
+    }
+
+    // 購入予定チェック切り替え
+    function togglePlanned(id) {
+      const target = items.find(i => i.id === id);
+      if (target) {
+        target.planned = !target.planned;
+        saveItems();
+        render();
+      }
+    }
+
+    // 保管状況更新（△や×にした場合、自動で「購入予定」に入れるか補助）
+    // 保管状況更新（×にした場合は購入予定に自動チェック）
+    function updateStatus(id, newStatus) {
+      const target = items.find(i => i.id === id);
+      if (target) {
+        target.status = newStatus;
+        if (newStatus === '×') {
+          target.planned = true;
+        }
+        saveItems();
+        render();
+      }
+    }
+
+    // 個数更新
+    function updateQuantity(id, newQty) {
+      const target = items.find(i => i.id === id);
+      if (target) {
+        target.quantity = newQty;
+        saveItems();
+      }
+    }
+
+    // 新規品目追加（自由入力）
+    function handleAddItem(e) {
+      e.preventDefault();
+      const category = document.getElementById('new-category').value;
+      const nameInput = document.getElementById('new-name');
+      const name = nameInput.value.trim();
+      const status = document.getElementById('new-status').value;
+      const quantity = document.getElementById('new-quantity').value;
+
+      if (!name) return;
+
+      const newItem = {
+        id: 'custom_' + Date.now(),
+        category,
+        name,
+        status,
+        quantity,
+        planned: status === '×', // ×なら最初から購入予定にチェック
+        isCustom: true
+      };
+
+      // リストの先頭に追加してすぐ確認できるようにする
+      items.unshift(newItem);
+      saveItems();
+
+      // 入力欄リセット
+      nameInput.value = '';
+      showToast(`「${name}」を追加しました`);
+      render();
+    }
+
+    // 追加フォームの表示/非表示トグル
+    function toggleAddForm() {
+      const form = document.getElementById('add-item-form');
+      form.classList.toggle('hidden');
+      if (!form.classList.contains('hidden')) {
+        document.getElementById('new-name').focus();
+      }
+    }
+
+    // 保管状況が×のものだけを一括で購入予定に入れる
+    function autoCheckOutOfStock() {
+      let addedCount = 0;
+      items.forEach(item => {
+        if (item.status === '×' && !item.planned) {
+          item.planned = true;
+          addedCount++;
+        }
+      });
+      saveItems();
+      render();
+      if (addedCount > 0) {
+        showToast(`×の品目（${addedCount}件）を購入予定に入れました`);
+      } else {
+        showToast('追加できる×の品目はすでに予定に入っています');
+      }
+    }
+
+    // 買い物完了処理（チェック済みのアイテムを在庫○にし、購入予定を外す）
+    function completeShopping() {
+      let completedCount = 0;
+      items.forEach(item => {
+        if (item.planned) {
+          item.status = '○';
+          item.planned = false;
+          completedCount++;
+        }
+      });
+      saveItems();
+      render();
+      showToast(`${completedCount}件の購入を完了し、保管状況を「○」に更新しました！`);
+    }
+
+    // 品目削除
+    function deleteItem(id) {
+      const target = items.find(i => i.id === id);
+      if (!target) return;
+      items = items.filter(i => i.id !== id);
+      saveItems();
+      render();
+      showToast(`「${target.name}」を削除しました`);
+    }
+
+    // 初期化モーダル制御
+    function openResetModal() {
+      document.getElementById('reset-modal').classList.remove('hidden');
+    }
+
+    function closeResetModal() {
+      document.getElementById('reset-modal').classList.add('hidden');
+    }
+
+    function confirmResetData() {
+      items = createDefaultItems();
+      saveItems();
+      currentViewMode = 'all';
+      currentCategory = 'すべて';
+      currentStatusFilter = 'all';
+      clearSearch();
+      closeResetModal();
+      switchViewMode('all');
+      showToast('初期リストにリセットしました');
+    }
+
+    // トースト通知表示
+    let toastTimer = null;
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      toast.textContent = message;
+      toast.classList.remove('opacity-0');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('opacity-0');
+      }, 2600);
+    }
+
+    // XSS対策エスケープ
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    // アプリ起動
+    window.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
