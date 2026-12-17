@@ -1,0 +1,41 @@
+[
+  {
+    "janCode": "4901515120015",
+    "itemId": "season_shoyu",
+    "maker": "キッコーマン",
+    "productName": "いつでも新鮮 しぼりたて生しょうゆ",
+    "volume": "450ml",
+    "currentStock": 1,
+    "lastPurchasedAt": "2026-11-18",
+    "lastFinishedAt": "2026-11-16",
+    "purchaseHistory": ["2026-09-19", "2026-10-19", "2026-11-18"],
+    "avgCycleDays": 30,
+    "memo": "特売で298円"
+  },
+  {
+    "janCode": "4903001911234",
+    "itemId": "season_shoyu",
+    "maker": "ヤマサ",
+    "productName": "鮮度生活 減塩しょうゆ",
+    "volume": "600ml",
+    "currentStock": 0,
+    "lastPurchasedAt": "2026-10-25",
+    "lastFinishedAt": "2026-12-10",
+    "purchaseHistory": ["2026-09-01", "2026-10-25"],
+    "avgCycleDays": 45,
+    "memo": "予備用"
+  },
+  {
+    "janCode": "4901750101234",
+    "itemId": "daily_toilet_paper",
+    "maker": "日本製紙クレシア",
+    "productName": "スコッティ フラワーパック 3倍長持ち",
+    "volume": "12ロール",
+    "currentStock": 1,
+    "lastPurchasedAt": "2026-11-20",
+    "lastFinishedAt": "2026-11-19",
+    "purchaseHistory": ["2026-09-25", "2026-10-23", "2026-11-20"],
+    "avgCycleDays": 28,
+    "memo": "ドラッグストアが安い"
+  }
+]
